@@ -33,7 +33,7 @@ services:
         - -e
         - >-
           fetch('http://127.0.0.1:3000/api/forecast').then(async response => {
-            if (response.status !== 400 || !(await response.text()).startsWith('Invalid latitude:'))
+            if (response.status !== 400 || !(await response.text()).startsWith('Invalid latitude'))
               process.exitCode = 1;
           }).catch(() => { process.exitCode = 1; })
       interval: 5s

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import unittest
 
@@ -81,6 +82,21 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(secret["source"], str(ROOT / "secrets/rainbgone.env"))
         self.assertEqual(secret["target"], "/app/.env")
         self.assertTrue(secret["read_only"])
+
+    @unittest.skipUnless(shutil.which("node"), "Rainbgone health check runs in Node.js")
+    def test_rainbgone_healthcheck_recognizes_missing_coordinates(self):
+        frontend = self.render(APP, "12345-1")["services"]["frontend"]
+        _, node, flag, script = frontend["healthcheck"]["test"]
+        for status, body, expected in (
+            (400, "Invalid latitude\n", 0),
+            (400, "Bad request", 1),
+            (502, "Invalid latitude\n", 1),
+        ):
+            with self.subTest(status=status, body=body):
+                response = json.dumps(body)
+                mock = f"globalThis.fetch = async () => ({{status: {status}, text: async () => {response}}});"
+                result = subprocess.run([node, flag, mock + "\n" + script], timeout=10)
+                self.assertEqual(result.returncode, expected)
 
     def test_vodder_view_routes_through_frontend_and_preserves_history(self):
         stack = self.render(VODDER_VIEW, "12345-1")
