@@ -83,6 +83,14 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(secret["target"], "/app/.env")
         self.assertTrue(secret["read_only"])
 
+    def test_rainbgone_frontend_healthcheck_schedule(self):
+        healthcheck = self.render(APP, "12345-1")["services"]["frontend"]["healthcheck"]
+        self.assertEqual(healthcheck["interval"], "30s")
+        self.assertEqual(healthcheck["start_interval"], "5s")
+        self.assertEqual(healthcheck["start_period"], "30s")
+        self.assertEqual(healthcheck["timeout"], "3s")
+        self.assertEqual(healthcheck["retries"], 6)
+
     @unittest.skipUnless(shutil.which("node"), "Rainbgone health check runs in Node.js")
     def test_rainbgone_healthcheck_recognizes_missing_coordinates(self):
         frontend = self.render(APP, "12345-1")["services"]["frontend"]
