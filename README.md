@@ -1,7 +1,7 @@
 # chezbg-one
 
-Build and deployment configuration for apps under `*.chezbg.one` on one ARM64
-server. GitHub Actions builds each app from its source repository and publishes
+Build and deployment configuration for apps under `*.chezbg.one` on an AMD64 or
+ARM64 server. GitHub Actions builds each app from its source repository and publishes
 the images to GHCR. The server runs those images with Docker Compose and routes
 requests through Caddy.
 
@@ -37,7 +37,9 @@ to the hosting repo use the app's `main` branch.
 For a private source repo, set the Actions secret referenced in the app's build
 workflow to a token with read access to the source repo. [Build workflows](.github/workflows)
 
-Each workflow publishes both images under a tag based on the run ID and attempt.
+Each workflow tags the frontend and backend images with the same run ID and
+attempt number. Each image supports both `linux/amd64` and `linux/arm64`, so Docker
+selects the matching architecture when it pulls the tag.
 The successful run's summary gives the deploy command for that tag. The updater
 reads the public `chezbg-one` workflow runs without a GitHub token and uses the
 source ref recorded in each run name to identify `main` builds.

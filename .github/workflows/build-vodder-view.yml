@@ -21,7 +21,7 @@ env:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
@@ -40,6 +40,9 @@ jobs:
           token: ${{ secrets.VODDER_VIEW_SOURCE_TOKEN || github.token }}
           persist-credentials: false
 
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -52,7 +55,7 @@ jobs:
         with:
           context: source/vodder-view/server
           file: source/vodder-view/server/Dockerfile
-          platforms: linux/arm64
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE_PREFIX }}-backend:${{ env.RELEASE }}
           cache-from: type=gha,scope=vodder-view-backend
@@ -63,7 +66,7 @@ jobs:
         with:
           context: source/vodder-view/frontend
           file: source/vodder-view/frontend/Dockerfile
-          platforms: linux/arm64
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE_PREFIX }}-frontend:${{ env.RELEASE }}
           cache-from: type=gha,scope=vodder-view-frontend
