@@ -1,11 +1,12 @@
 """Check production deployment configuration without a daemon or credentials."""
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
 import shlex
-import shutil
 import subprocess
+from threading import Thread
 import unittest
 
 
@@ -91,20 +92,46 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(healthcheck["timeout"], "3s")
         self.assertEqual(healthcheck["retries"], 6)
 
-    @unittest.skipUnless(shutil.which("node"), "Rainbgone health check runs in Node.js")
     def test_rainbgone_healthcheck_recognizes_missing_coordinates(self):
         frontend = self.render(APP, "12345-1")["services"]["frontend"]
-        _, node, flag, script = frontend["healthcheck"]["test"]
-        for status, body, expected in (
-            (400, "Invalid latitude\n", 0),
-            (400, "Bad request", 1),
-            (502, "Invalid latitude\n", 1),
-        ):
-            with self.subTest(status=status, body=body):
-                response = json.dumps(body)
-                mock = f"globalThis.fetch = async () => ({{status: {status}, text: async () => {response}}});"
-                result = subprocess.run([node, flag, mock + "\n" + script], timeout=10)
-                self.assertEqual(result.returncode, expected)
+        mode, script = frontend["healthcheck"]["test"]
+        self.assertEqual(mode, "CMD-SHELL")
+        # Compose config escapes dollar signs for reuse in YAML.
+        script = script.replace("$$", "$")
+
+        class ForecastHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path != "/api/forecast":
+                    self.send_error(404)
+                    return
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body) + missing))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), ForecastHandler) as server:
+            script = script.replace("127.0.0.1:3000", f"127.0.0.1:{server.server_port}")
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                for status, body, missing, expected in (
+                    (400, b"Invalid latitude\n", 0, 0),
+                    (400, b"Invalid latitude: missing", 0, 0),
+                    (400, b"Bad request", 0, 1),
+                    (502, b"Invalid latitude\n", 0, 1),
+                    (400, b"Invalid latitude\n", 1, 1),
+                ):
+                    with self.subTest(status=status, body=body, missing=missing):
+                        result = subprocess.run(
+                            ["sh", "-c", script], capture_output=True, timeout=3
+                        )
+                        self.assertEqual(result.returncode, expected, result.stderr)
+            finally:
+                server.shutdown()
+                worker.join()
 
     def test_vodder_view_routes_through_frontend_and_preserves_history(self):
         stack = self.render(VODDER_VIEW, "12345-1")

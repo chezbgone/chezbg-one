@@ -28,14 +28,13 @@ services:
     healthcheck:
       # Missing coordinates exercise the frontend proxy and backend without a weather API call.
       test:
-        - CMD
-        - node
-        - -e
-        - >-
-          fetch('http://127.0.0.1:3000/api/forecast').then(async response => {
-            if (response.status !== 400 || !(await response.text()).startsWith('Invalid latitude'))
-              process.exitCode = 1;
-          }).catch(() => { process.exitCode = 1; })
+        - CMD-SHELL
+        - |
+          response=$$(curl -sS -w ':%{http_code}' http://127.0.0.1:3000/api/forecast) || exit 1
+          case "$$response" in
+            "Invalid latitude"*:400) exit 0 ;;
+            *) exit 1 ;;
+          esac
       interval: 30s
       start_interval: 5s
       start_period: 30s
