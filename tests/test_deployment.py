@@ -65,8 +65,19 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(set(proxy), {"caddy-proxy"})
         caddy = proxy["caddy-proxy"]
         self.assertEqual({port["published"] for port in caddy["ports"]}, {"80", "443"})
-        bind_sources = {volume["source"] for volume in caddy["volumes"] if volume["type"] == "bind"}
-        self.assertEqual(bind_sources, {str(ROOT / "caddy")})
+        binds = {
+            volume["target"]: volume for volume in caddy["volumes"] if volume["type"] == "bind"
+        }
+        self.assertEqual(set(binds), {"/etc/caddy", "/srv/bounce"})
+        for target, source in (("/etc/caddy", "caddy"), ("/srv/bounce", "static/bounce")):
+            self.assertEqual(binds[target]["source"], str(ROOT / source))
+            self.assertTrue(binds[target]["read_only"])
+
+    def test_bounce_serves_the_active_release(self):
+        self.assertRegex(
+            (ROOT / "caddy/Caddyfile").read_text(),
+            r"bounce\.chezbg\.one \{\s+import site_defaults\s+root \* /srv/bounce/current\s+file_server\s+\}",
+        )
 
     def test_app_stack_runs_from_one_release_with_private_backend(self):
         services = self.render(APP, "12345-1")["services"]

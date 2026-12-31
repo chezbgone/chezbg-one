@@ -1,13 +1,17 @@
-.PHONY: proxy rainbgone vodder-view update
+.PHONY: proxy bounce rainbgone vodder-view update
 
 # Compose uses this tag for both app images.
 export RELEASE
 
 proxy:
+	mkdir -p static/bounce
 	docker network inspect caddy >/dev/null 2>&1 || docker network create --ipv6 caddy
 	docker compose -f compose.yaml pull
 	docker compose -f compose.yaml up --wait --wait-timeout 60 --remove-orphans
 	docker compose -f compose.yaml exec -T caddy-proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+
+bounce:
+	sh scripts/bounce.sh
 
 rainbgone:
 	test -f secrets/rainbgone.env || (echo 'Create secrets/rainbgone.env from its example.' >&2; exit 1)

@@ -1,11 +1,47 @@
 # chezbg-one
 
 Build and deployment configuration for apps under `*.chezbg.one` on an AMD64 or
-ARM64 server. GitHub Actions builds each app from its source repository and publishes
-the images to GHCR. The server runs those images with Docker Compose and routes
-requests through Caddy.
+ARM64 server. GitHub Actions builds Rainbgone and Vodder View from their
+source repositories and publishes the images to GHCR.
+The server runs those images with Docker Compose and routes
+requests through Caddy. Caddy serves [Bounce](#deploy-bounce) directly.
 
-## Deploy an app update
+## Deploy Bounce
+
+Point the `bounce.chezbg.one` A record at the Lightsail static IPv4 address
+unless an existing wildcard already covers it. If you publish an AAAA record,
+make sure it reaches the same host. Use the existing proxy's ports 80 and 443.
+
+With Git installed and this hosting change checked out on the Linux server,
+run these commands from the repo root. The first deploy populates the site
+before Compose recreates Caddy with the new read-only mount.
+
+```bash
+make bounce
+make proxy
+curl -fsSI https://bounce.chezbg.one/
+curl -fsSI https://bounce.chezbg.one/bounce.js
+```
+
+For updates, record the current commit and deploy the latest `main` from
+[chezbgone/bounce](https://github.com/chezbgone/bounce).
+
+```bash
+previous=$(readlink static/bounce/current)
+make bounce
+```
+
+To roll back in the same shell, run `make bounce BOUNCE_REF="$previous"`.
+You can also pass any known good full commit SHA. This command fetches from
+GitHub even for a rollback. No proxy reload, app secrets or Actions build is
+needed. `make update` only updates the containerized apps.
+
+Each release contains only the source repo's `public/` tree. The deploy
+checks for nonempty `index.html` and `bounce.js` and rejects symlinks before
+atomically switching `static/bounce/current`. A failed fetch or check leaves
+the active release intact. Older releases remain in `static/bounce/<commit>/`.
+
+## Deploy a containerized app update
 
 1. Push your changes to `main` in the app's GitHub repo.
 2. From the `chezbg-one` checkout, run the command for the app you're updating.
@@ -53,7 +89,8 @@ source ref recorded in each run name to identify `main` builds.
 - Install Docker with Compose, `make`, and `curl`. Check out this repo on the
   server. For private GHCR packages, log in to `ghcr.io` with read access to
   the packages before deploying.
-- Copy `secrets/<app>.env.example` to `secrets/<app>.env` and fill in the app's
+- For containerized apps, copy `secrets/<app>.env.example` to
+  `secrets/<app>.env` and fill in the app's
   credentials. See the app's own docs for configuration details. Give `secrets/`
   mode `0700` to protect it on the host and keep the file readable by the
   backend container's non-root user (mode `0644`).

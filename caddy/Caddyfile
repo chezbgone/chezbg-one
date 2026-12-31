@@ -17,3 +17,9 @@ vods.chezbg.one {
 	import site_defaults
 	reverse_proxy vodder-view-frontend:80
 }
+
+bounce.chezbg.one {
+	import site_defaults
+	root * /srv/bounce/current
+	file_server
+}

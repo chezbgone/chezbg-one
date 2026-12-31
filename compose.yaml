@@ -9,6 +9,7 @@ services:
     networks: [caddy]
     volumes:
       - ./caddy:/etc/caddy:ro
+      - ./static/bounce:/srv/bounce:ro
       - caddy_data:/data
       - caddy_config:/config
     healthcheck:

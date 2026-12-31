@@ -2,3 +2,6 @@
 /.env
 /secrets/*.env
 __pycache__/
+
+/static/bounce/
+/static/.bounce.*/
